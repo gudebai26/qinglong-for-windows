@@ -299,6 +299,10 @@ func (s *NotifyService) deliver(ctx context.Context, channel, title, content str
 		ok, err = s.ntfy(ctx, title, content, params)
 	case "feishu", "lark":
 		ok, err = s.feishu(ctx, title, content, params)
+	case "email":
+		ok, err = s.email(ctx, title, content, params)
+	case "weWorkApp":
+		ok, err = s.weWorkApp(ctx, title, content, params)
 	case "webhook":
 		ok, err = s.webhook(ctx, title, content, params)
 	default:

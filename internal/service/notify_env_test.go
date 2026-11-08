@@ -173,3 +173,34 @@ func TestNotifyScriptEnvDerivesSMTPServer(t *testing.T) {
 		t.Errorf("bark config leaked mail fields: %v", env)
 	}
 }
+
+// A config written by an older panel (or by hand) may already use the
+// environment names. Those must reach the task untouched instead of being
+// dropped by the camelCase mapping.
+func TestNotifyScriptEnvAcceptsEnvStyleKeys(t *testing.T) {
+	svc, st := newNotifyFixture(t)
+	ctx := context.Background()
+	encoded, err := json.Marshal(map[string]any{
+		"type":        "bark",
+		"BARK_PUSH":   "https://api.day.app/legacy",
+		"WEBHOOK_URL": "https://example.test/hook?t=$title",
+		"barkGroup":   "qinglong",
+	})
+	if err != nil {
+		t.Fatalf("encode payload: %v", err)
+	}
+	if err := st.UpsertAuthRow(ctx, store.AuthTypeNotification, encoded); err != nil {
+		t.Fatalf("save notification config: %v", err)
+	}
+
+	env := svc.ScriptEnv(ctx)
+	if env["BARK_PUSH"] != "https://api.day.app/legacy" {
+		t.Errorf("BARK_PUSH = %q, want the stored value", env["BARK_PUSH"])
+	}
+	if env["WEBHOOK_URL"] != "https://example.test/hook?t=$title" {
+		t.Errorf("WEBHOOK_URL = %q, want the stored value", env["WEBHOOK_URL"])
+	}
+	if env["BARK_GROUP"] != "qinglong" {
+		t.Errorf("BARK_GROUP = %q, want the camelCase mapping", env["BARK_GROUP"])
+	}
+}

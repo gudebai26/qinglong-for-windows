@@ -149,6 +149,19 @@ var smtpServiceHosts = map[string]struct {
 	"icloud":     {"smtp.mail.me.com", "587", false},
 }
 
+// isEnvName reports whether key already looks like a notifier variable.
+func isEnvName(key string) bool {
+	if key == "" || key[0] < 'A' || key[0] > 'Z' {
+		return false
+	}
+	for _, r := range key {
+		if (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
 // ChannelName returns the saved channel type ("bark", "webhook", ...), or an
 // empty string when the settings page has never saved one.
 func (s *NotifyService) ChannelName(ctx context.Context) string {
@@ -166,6 +179,17 @@ func (s *NotifyService) ScriptEnv(ctx context.Context) map[string]string {
 	values := make(map[string]string, len(saved))
 	for field, key := range notificationEnvKeys {
 		if value := saved[field]; value != "" {
+			values[key] = value
+		}
+	}
+	// Older panels (and hand-edited rows) stored the variables under their
+	// environment names already. Pass those through untouched: the settings page
+	// only ever writes camelCase, so an all-caps key cannot be one of its own.
+	for key, value := range saved {
+		if value == "" || !isEnvName(key) {
+			continue
+		}
+		if _, exists := values[key]; !exists {
 			values[key] = value
 		}
 	}
