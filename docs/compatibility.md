@@ -478,13 +478,10 @@ Node 与 Go 在这件事上原本一致（都靠 cwd=dir_scripts 找到文件）
   `curl_cffi.requests`（API 兼容）注册成 `requests`；两者都缺才打印
   `[!] 缺少 requests 模块，脚本通知无法发送：pip install requests`；
 - `find_spec("notify")` 为空时打印
-  `[!] 未找到 notify 模块：data/scripts/notify.py 不存在…`，不再让脚本静默降级；
-- 启动日志多一行 `[boot] Python 任务环境 python=… notify=ok requests="ok（由
-  curl_cffi.requests 兼容层提供）" curl_cffi=ok`；`import notify` 真抛异常时直接打
-  `[boot] \`import notify\` 失败…error=ModuleNotFoundError: …`。
+  `[!] 未找到 notify 模块：data/scripts/notify.py 不存在…`，不再让脚本静默降级。
+- 提示只写在**任务日志**里（且只在出问题时），启动日志保持与原版一致。
 
-覆盖：`TestBuildEnvPutsScriptAndDepPathsOnPythonPath`、
-`TestProbePythonEnvReportsNotifyModule`（现场验证过：只放一个假 `curl_cffi` 到
+覆盖：`TestBuildEnvPutsScriptAndDepPathsOnPythonPath`（现场验证过：只放一个假 `curl_cffi` 到
 `data/deps`，任务日志出现 `PUSHPLUS 服务启动`，而不是 `--- [通知] ---`）。
 
 **（4）启动时重建环境变量三文件**（`initData.ts:226` 的对应实现）
