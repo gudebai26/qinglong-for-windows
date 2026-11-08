@@ -3,6 +3,7 @@ import re
 import subprocess
 import json
 import shlex
+import shutil
 import tempfile
 import builtins
 import sys
@@ -80,6 +81,12 @@ def run():
         
         command = " && ".join(cmd for cmd in commands if cmd)
         shell = os.environ.get("QL_SHELL") or "bash"
+
+        # Plain Windows without Git has no bash at all. The before hook is a
+        # shell script, so skip it quietly: Node cannot even start a task there,
+        # and printing "WinError 2" into every log only hides the script output.
+        if shutil.which(shell) is None:
+            return
 
         res = subprocess.check_output([shell, "-c", command], encoding="utf-8")
         output = res.split(split_str)[0]

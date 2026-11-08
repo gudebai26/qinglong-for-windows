@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -143,7 +144,13 @@ func (r *Runner) pnpmNodePaths() []string {
 		entries := platform.PnpmNodePathEntries()
 		if len(entries) == 0 {
 			if _, err := platform.PnpmGlobalRoot(); err != nil {
-				r.logger.Warn("[task] pnpm global root unavailable, globally installed packages may not resolve",
+				// A missing pnpm is the normal case for a panel that never installs
+				// Node dependencies; only a broken pnpm deserves a warning.
+				level := r.logger.Warn
+				if errors.Is(err, exec.ErrNotFound) || strings.Contains(err.Error(), "executable file not found") {
+					level = r.logger.Debug
+				}
+				level("[task] pnpm global root unavailable, globally installed packages may not resolve",
 					"error", err)
 			}
 		}
