@@ -103,8 +103,11 @@ func (r *Runner) pythonPreloadAvailable() bool {
 		// The task environment sets this too; without it the probe runs on the
 		// OEM code page and any non-ASCII message in the hook fails to encode.
 		env.Set("PYTHONIOENCODING", "utf-8")
+		// Same entries buildEnv uses, so the probe imports exactly what a task
+		// will: the hook plus data/scripts (notify.py) and data/deps.
 		env.PrependPathList("PYTHONPATH",
-			filepath.ToSlash(r.preloadDir), filepath.ToSlash(r.cfg.ConfigPath))
+			filepath.ToSlash(r.preloadDir), filepath.ToSlash(r.cfg.ConfigPath),
+			filepath.ToSlash(r.cfg.ScriptPath), filepath.ToSlash(r.cfg.DepPath))
 
 		// Ask the preload itself whether it finished: a failure inside the
 		// before-hook path (a missing bash, an unreadable env file) prints an

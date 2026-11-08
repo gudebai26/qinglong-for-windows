@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -181,6 +182,16 @@ func (s *CronService) reloadScheduler(ctx context.Context) {
 	if err := s.scheduler.Reload(ctx); err != nil {
 		s.logger.Error("[crontab] scheduler reload failed", "error", err)
 	}
+}
+
+// ProbePythonEnv reports the interpreter and the modules a Python task will
+// see. main logs it once at boot so "script notifications silently skipped" can
+// be diagnosed without asking the operator to run anything.
+func (s *CronService) ProbePythonEnv(ctx context.Context) (runner.PythonEnv, error) {
+	if s.runner == nil {
+		return runner.PythonEnv{}, errors.New("runner not ready")
+	}
+	return s.runner.ProbePythonEnv(ctx)
 }
 
 // SetNotificationEnv publishes the notification channel saved on the settings

@@ -119,13 +119,28 @@ def api(method: str, url: str, token_value: str, payload: dict | None = None,
         raise SystemExit(f"GitHub API {method} {url} -> {error.code}\n{detail}") from None
 
 
+def local_build_number(version: str) -> int:
+    """Highest `v<version>-go.N` this clone knows about.
+
+    Releases can be deleted (the operator pulled one back), so the remote list
+    alone would reuse a number that already exists locally.
+    """
+    pattern = re.compile(rf"^v{re.escape(version)}-go\.(\d+)$")
+    highest = 0
+    for tag in run(["git", "tag", "--list", f"v{version}-go.*"], capture=True).split():
+        match = pattern.match(tag.strip())
+        if match:
+            highest = max(highest, int(match.group(1)))
+    return highest
+
+
 def next_tag(owner: str, repo: str, token_value: str, version: str) -> tuple[str, str | None]:
     """Return the next `v<version>-go.N` tag and the tag it follows."""
     releases = api("GET",
                    f"https://api.github.com/repos/{owner}/{repo}/releases?per_page=100",
                    token_value)
     pattern = re.compile(rf"^v{re.escape(version)}-go\.(\d+)$")
-    highest = 0
+    highest = local_build_number(version)
     previous = None
     for release in releases:
         tag = release.get("tag_name", "")
@@ -244,7 +259,7 @@ def main() -> int:
     owner, repo = repo_slug()
 
     if args.dry_run:
-        tag = args.tag or f"v{version}-go.0"
+        tag = args.tag or f"v{version}-go.{local_build_number(version) + 1}"
         archive = make_zip(version)
         say(f"dry run: would publish {tag} with {archive.name}")
         return 0

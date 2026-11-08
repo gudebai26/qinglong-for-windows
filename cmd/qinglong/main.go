@@ -223,6 +223,7 @@ func run() error {
 		log.Info("[boot] 通知渠道已加载", "channel", channel, "脚本可见变量", strings.Join(keys, ","))
 	}
 	notifyCancel()
+
 	// Login notices go through the same sender the notification page tests, so
 	// the audit row reflects real delivery instead of a hard-coded failure.
 	users.SetNotifier(notify)
@@ -315,6 +316,33 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("bootstrap subscriptions: %w", err)
 	}
+
+	// Same idea for Python: scripts notify through `import notify`, and either a
+	// missing module or a notify.py that cannot `import requests` makes the
+	// script fall back to a stub that only prints. Run after Bootstrap, which
+	// seeds data/scripts/notify.py, so the probe reports the real state.
+	pyCtx, pyCancel := context.WithTimeout(context.Background(), 25*time.Second)
+	if env, probeErr := crons.ProbePythonEnv(pyCtx); probeErr != nil {
+		log.Warn("[boot] Python 任务环境探测失败", "error", probeErr)
+	} else {
+		requests := moduleState(env.Requests)
+		if env.Bridge != "" {
+			requests += "（由 " + env.Bridge + " 兼容层提供）"
+		}
+		log.Info("[boot] Python 任务环境",
+			"python", env.Executable,
+			"notify", moduleState(env.Notify),
+			"requests", requests,
+			"curl_cffi", moduleState(env.CurlCFFI))
+		switch {
+		case env.Notify == "":
+			log.Warn("[boot] 找不到 data/scripts/notify.py：脚本 `import notify` 会失败，" +
+				"面板首次启动会自动生成，若仍缺失请检查目录权限")
+		case env.NotifyError != "":
+			log.Warn("[boot] `import notify` 失败，脚本通知会退化为只打印", "error", env.NotifyError)
+		}
+	}
+	pyCancel()
 
 	handler := httpapi.New(httpapi.Deps{
 		Config:        cfg,
@@ -526,4 +554,12 @@ func materializeNodeModules(cfg *config.Config, logger *logging.Logger) {
 		"%d 个文件（新增 %d，保留 %d，耗时 %s）",
 		result.Extracted+result.Skipped, result.Extracted, result.Skipped,
 		time.Since(started).Round(time.Millisecond))
+}
+
+// moduleState renders a probe result as ok / missing for the boot log.
+func moduleState(path string) string {
+	if strings.TrimSpace(path) == "" {
+		return "missing"
+	}
+	return "ok"
 }

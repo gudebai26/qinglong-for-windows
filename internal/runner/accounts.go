@@ -168,10 +168,20 @@ func (r *Runner) buildEnv(plan *Plan, overrides map[string]string) []string {
 		}
 	case isPythonFile(plan.Script):
 		env.Set("PREV_PYTHONPATH", env.Get("PYTHONPATH"))
-		if r.pythonPreloadAvailable() {
-			env.PrependPathList("PYTHONPATH",
-				filepath.ToSlash(r.preloadDir), filepath.ToSlash(r.cfg.ConfigPath))
+		// dir_scripts carries notify.py / sendNotify.js, and dir_deps holds the
+		// packages the dependence page installs with pip. Node only adds the
+		// preload and config directories, which works because the wrapper cd's
+		// into dir_scripts first; a task with an explicit work_dir (or a script
+		// in a sub directory) then cannot import notify. Listing both keeps
+		// `import notify` working wherever the task runs.
+		paths := []string{
+			filepath.ToSlash(r.cfg.ScriptPath),
+			filepath.ToSlash(r.cfg.DepPath),
 		}
+		if r.pythonPreloadAvailable() {
+			paths = append([]string{filepath.ToSlash(r.preloadDir), filepath.ToSlash(r.cfg.ConfigPath)}, paths...)
+		}
+		env.PrependPathList("PYTHONPATH", paths...)
 	}
 	return env.Slice()
 }

@@ -457,6 +457,36 @@ runner 侧另有两处有意差异（`config.sh` 的保留变量、赋值超集�
   `TestNotifyScriptEnvTargetsExistInPreload`（目标变量必须在 preload 的 `push_config` 中存在）、
   `TestApplyEnvSourcePrecedence`（优先级）。
 
+**（3.2）Python 脚本 `import notify` 的可用性**（有意超集）
+
+脚本侧的通知走 `import notify`（`data/scripts/notify.py`），而 `notify.py` 顶层就
+`import requests`。用 curl_cffi 跑爬虫的机器往往只装了 curl_cffi，没有 requests：
+
+```python
+try:
+    import notify
+except ImportError:
+    return self._create_mock_notify()   # 之后只 print「--- [通知] ---」，看起来像没发
+```
+
+Node 与 Go 在这件事上原本一致（都靠 cwd=dir_scripts 找到文件），但 Node 的
+`otask.sh` 只在 `PYTHONPATH` 里放 `dir_preload:dir_config`，一旦任务设了 `work_dir`
+或脚本放在子目录，`import notify` 就失败。Go 侧的处理：
+
+- `PYTHONPATH` 追加 `dir_scripts` 与 `dir_dep`（pip 装到 `data/deps` 的包因此可导入）；
+- `sitecustomize.py` 在解释器启动时检查 `requests`：缺失且装了 `curl_cffi` 时，把
+  `curl_cffi.requests`（API 兼容）注册成 `requests`；两者都缺才打印
+  `[!] 缺少 requests 模块，脚本通知无法发送：pip install requests`；
+- `find_spec("notify")` 为空时打印
+  `[!] 未找到 notify 模块：data/scripts/notify.py 不存在…`，不再让脚本静默降级；
+- 启动日志多一行 `[boot] Python 任务环境 python=… notify=ok requests="ok（由
+  curl_cffi.requests 兼容层提供）" curl_cffi=ok`；`import notify` 真抛异常时直接打
+  `[boot] \`import notify\` 失败…error=ModuleNotFoundError: …`。
+
+覆盖：`TestBuildEnvPutsScriptAndDepPathsOnPythonPath`、
+`TestProbePythonEnvReportsNotifyModule`（现场验证过：只放一个假 `curl_cffi` 到
+`data/deps`，任务日志出现 `PUSHPLUS 服务启动`，而不是 `--- [通知] ---`）。
+
 **（4）启动时重建环境变量三文件**（`initData.ts:226` 的对应实现）
 
 - `EnvService.Bootstrap` 在启动时调用一次 `set_envs`，把 `shell/preload/env.{sh,js,py}`
