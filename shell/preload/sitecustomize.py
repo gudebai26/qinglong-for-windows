@@ -10,6 +10,17 @@ import env
 import signal
 from client import Client
 
+# cmd.exe hands Python the OEM code page (cp936 on a Chinese Windows). The
+# error reports below start with a Nerd Font glyph that cp936 cannot encode, and
+# the UnicodeEncodeError used to abort the whole preload - every Python task
+# then ran without QLAPI. Switch the streams to UTF-8 once; the panel's log
+# files expect UTF-8 anyway (PYTHONIOENCODING is set the same way for tasks).
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 
 def try_parse_int(value):
     try:
@@ -82,7 +93,7 @@ def run():
 
             os.unlink(temp_file)
         except Exception as json_error:
-            print(f"\ue926 Failed to parse environment variables: {json_error}")
+            print(f"[!] Failed to parse environment variables: {json_error}")
             try:
                 os.unlink(temp_file)
             except:
@@ -94,23 +105,28 @@ def run():
             print("Before command finished\n" if os.environ.get("QL_LANG") == "en" else "执行前置命令结束\n")
 
     except subprocess.CalledProcessError as error:
-        print(f"\ue926 run task before error: {error}")
+        print(f"[!] run task before error: {error}")
         if task_before:
             print("Before command finished\n" if os.environ.get("QL_LANG") == "en" else "执行前置命令结束\n")
     except OSError as error:
         error_message = str(error)
         if "Argument list too long" not in error_message:
-            print(f"\ue926 run task before error: {error}")
+            print(f"[!] run task before error: {error}")
         # else:
             # environment variable is too large
         if task_before:
             print("Before command finished\n" if os.environ.get("QL_LANG") == "en" else "执行前置命令结束\n")
     except Exception as error:
-        print(f"\ue926 run task before error: {error}")
+        print(f"[!] run task before error: {error}")
         if task_before:
             print("Before command finished\n" if os.environ.get("QL_LANG") == "en" else "执行前置命令结束\n")
 
-    import task_before
+    # The before-hook module is optional: a panel that never created
+    # data/config/task_before.py must not lose QLAPI over a missing import.
+    try:
+        import task_before
+    except ImportError:
+        pass
 
     env_param = os.getenv("envParam")
     num_param = os.getenv("numParam")

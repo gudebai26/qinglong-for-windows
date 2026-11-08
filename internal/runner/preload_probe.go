@@ -99,16 +99,23 @@ func (r *Runner) pythonPreloadAvailable() bool {
 		env.Set("dir_scripts", filepath.ToSlash(r.cfg.ScriptPath))
 		env.Set("task_before", "")
 		env.Set("QL_LANG", r.cfg.GetDefault("QL_LANG", "zh"))
+		// The task environment sets this too; without it the probe runs on the
+		// OEM code page and any non-ASCII message in the hook fails to encode.
+		env.Set("PYTHONIOENCODING", "utf-8")
 		env.PrependPathList("PYTHONPATH",
 			filepath.ToSlash(r.preloadDir), filepath.ToSlash(r.cfg.ConfigPath))
 
-		cmd := exec.Command(r.python, "-c", "pass")
+		// Ask the preload itself whether it finished: a failure inside the
+		// before-hook path (a missing bash, an unreadable env file) prints an
+		// error but still leaves QLAPI registered, and that must not disable the
+		// hook for every Python task.
+		cmd := exec.Command(r.python, "-c",
+			"import builtins; print('QLAPI-PROBE-OK' if hasattr(builtins, 'QLAPI') else 'QLAPI-PROBE-MISSING')")
 		cmd.Dir = r.cfg.ScriptPath
 		cmd.Env = env.Slice()
 		output, err := cmd.CombinedOutput()
 		text := string(output)
-		if err != nil || strings.Contains(text, "run task before error") ||
-			strings.Contains(text, "Traceback") || strings.Contains(text, "run builtin code error") {
+		if err != nil || !strings.Contains(text, "QLAPI-PROBE-OK") {
 			r.pyProbeOK = false
 			message := strings.TrimSpace(text)
 			if len(message) > 400 {
