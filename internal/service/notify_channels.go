@@ -23,6 +23,11 @@ func resolveSMTPHost(service string) (host, port string, implicitTLS bool, ok bo
 	if service == "" {
 		return "", "", false, false
 	}
+	// An explicit host:port lets an operator point at a relay the well-known
+	// service table does not cover (and keeps the tests off port 465).
+	if host, port, ok := strings.Cut(service, ":"); ok && host != "" && port != "" {
+		return host, port, port == "465", true
+	}
 	if strings.Contains(service, ".") {
 		return service, "465", true, true
 	}

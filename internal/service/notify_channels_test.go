@@ -23,6 +23,8 @@ func TestResolveSMTPHost(t *testing.T) {
 		{"163", "smtp.163.com", "465", true, true},
 		{"Outlook", "smtp.office365.com", "587", false, true},
 		{"smtp.example.test", "smtp.example.test", "465", true, true},
+		{"127.0.0.1:2525", "127.0.0.1", "2525", false, true},
+		{"mail.example.test:465", "mail.example.test", "465", true, true},
 		{"", "", "", false, false},
 		{"no-such-service", "", "", false, false},
 	}
