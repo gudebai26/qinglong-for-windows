@@ -119,6 +119,12 @@ func (s *DependenceService) pythonExecutablePath() string {
 	if path := s.tools.Path("python"); path != "" {
 		return path
 	}
+	// PATH may not carry the interpreter (the official Windows installer does
+	// not add itself by default); reuse the same registry lookup the task
+	// runner uses so 依赖管理 can still install packages.
+	if path := platform.FindPython(); path != "" {
+		return path
+	}
 	return "python3"
 }
 
