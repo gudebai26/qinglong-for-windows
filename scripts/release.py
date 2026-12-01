@@ -198,23 +198,45 @@ NOTE_GROUPS = {
 NOTE_ORDER = ("新增", "修复", "优化", "改动")
 
 
-def release_notes(previous: str | None) -> str:
+def tag_resolvable(tag: str) -> bool:
+    """Whether this clone knows the tag, i.e. `git log <tag>..HEAD` can run."""
+    try:
+        run(["git", "rev-parse", "--verify", "--quiet", f"{tag}^{{commit}}"], capture=True)
+        return True
+    except SystemExit:
+        return False
+
+
+def release_published_at(owner: str, repo: str, token_value: str, tag: str) -> str | None:
+    """Timestamp of the previous release, used when the local tag is missing.
+
+    Releases are created through the API, so the tag is never fetched into this
+    clone. Without a starting point the body would silently degrade to
+    "维护版本，无功能变化", which is why the publish time is read back.
+    """
+    try:
+        release = api("GET",
+                      f"https://api.github.com/repos/{owner}/{repo}/releases/tags/"
+                      f"{urllib.parse.quote(tag)}", token_value)
+    except SystemExit:
+        return None
+    return release.get("published_at") or release.get("created_at")
+
+
+def release_notes(previous: str | None, since: str | None = None) -> str:
     """Render the release body: what was added, fixed or changed. Nothing else.
 
     The tag carries the build number and the asset name is fixed, so the body
     does not repeat the version, the file list or upgrade steps.
     """
-    if previous:
-        try:
-            run(["git", "fetch", "--tags", "--quiet", "origin"], capture=True)
-        except SystemExit:
-            # Offline or blocked: fall back to the local tag, if any.
-            pass
-        try:
-            history = run(["git", "log", "--no-merges", "--pretty=%s",
-                           f"{previous}..HEAD"], capture=True)
-        except SystemExit:
-            history = ""
+    if previous and tag_resolvable(previous):
+        history = run(["git", "log", "--no-merges", "--pretty=%s",
+                       f"{previous}..HEAD"], capture=True)
+    elif since:
+        # The previous tag lives only on GitHub; its publish time is a good
+        # stand-in for "everything after that build".
+        history = run(["git", "log", "--no-merges", "--pretty=%s",
+                       f"--since={since}"], capture=True)
     else:
         history = run(["git", "log", "--no-merges", "--pretty=%s", "-12"], capture=True)
 
@@ -286,7 +308,12 @@ def main() -> int:
     if args.notes:
         body = Path(args.notes).read_text(encoding="utf-8")
     else:
-        body = release_notes(previous)
+        since = None
+        if previous and not tag_resolvable(previous):
+            since = release_published_at(owner, repo, token_value, previous)
+            if since:
+                say(f"local tag {previous} missing, using commits since {since}")
+        body = release_notes(previous, since)
 
     release = ensure_release(owner, repo, token_value, tag, body)
     asset = upload_asset(owner, repo, token_value, release, archive)
