@@ -525,3 +525,36 @@ func TestImportConfigSkipsEmptyValues(t *testing.T) {
 		t.Fatalf("an empty assignment must not create a variable: %q", env.Get("FRESH_KEY"))
 	}
 }
+
+// A missing runtime used to surface as `exec: "x.py": executable file not found
+// in %PATH%` because interpreter() answers "" for both "unknown extension" and
+// "program not installed". The task log must name the interpreter instead.
+func TestParseCommandReportsMissingInterpreter(t *testing.T) {
+	root := t.TempDir()
+	cfg := testConfig(t, root, nil)
+	r := New(cfg, nil)
+	r.python = ""
+
+	plan, err := r.ParseCommand("task bing/rewards.py")
+	if err != nil {
+		t.Fatalf("ParseCommand: %v", err)
+	}
+	if plan.FailureCode != 127 {
+		t.Errorf("FailureCode = %d, want 127", plan.FailureCode)
+	}
+	if !strings.Contains(plan.Failure, "python3") {
+		t.Errorf("failure does not name the interpreter: %q", plan.Failure)
+	}
+	if plan.WorkDir != "" || plan.Script != "bing/rewards.py" {
+		t.Errorf("failed plan was resolved further: workdir=%q script=%q", plan.WorkDir, plan.Script)
+	}
+
+	// A script the panel has no interpreter for keeps the run-else behaviour.
+	plan, err = r.ParseCommand("task custom.bin")
+	if err != nil {
+		t.Fatalf("ParseCommand: %v", err)
+	}
+	if plan.Failure != "" {
+		t.Fatalf("unknown extension must not fail: %q", plan.Failure)
+	}
+}

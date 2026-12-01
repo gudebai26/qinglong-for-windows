@@ -639,3 +639,21 @@ Node 与 Go 在这件事上原本一致（都靠 cwd=dir_scripts 找到文件）
 - 156 条路由的契约 diff（Node vs Go 各存一份 JSON，递归比较键名与类型）；M2 的 17 条已可用 `scripts/contract-diff/run-diff.sh` 复用，其余模块按同一模式扩展 `probe.py`。
 - 任务双跑：js/py/ts/sh 四类脚本日志正文、退出码、耗时对比。
 - 数据目录兼容说明与回滚到 Node 版的步骤（保留 `SchemaMigrations`、`user_version` 不冲突）。
+
+**（3.3）Python 解释器解析（Windows 加强）**
+
+`python3`/`python` 在 PATH 里找不到时，Go 侧继续查 PEP 514 注册表
+（`HKCU`/`HKLM\SOFTWARE\Python\PythonCore\<ver>\InstallPath` 的 `ExecutablePath`
+列表）与安装器默认目录（`%LOCALAPPDATA%\Programs\Python\Python3*`、
+`%ProgramFiles%\Python3*`、`C:/Python3*`），并**实际执行一次**校验，避免把
+`WindowsApps` 的零字节 App Execution Alias 当成真解释器。
+
+找不到时的报错也改了：原来 `interpreter()` 对“未知扩展名”和“解释器未安装”都返回
+空串，运行器会把脚本本身当程序执行，日志显示
+`exec: "x.py": executable file not found in %PATH%`（指向脚本，误导）。现在直接写
+`未找到 python3 解释器：请安装后加入 PATH，再重启面板`，退出码 127（与 bash 的
+`command not found` 对齐）。`node` / `ts-node` / `bash` / `go` 同理。
+
+任务环境里还会把解析到的解释器目录前置到 `PATH`，脚本内部再调用 `python` 也能找到；
+预加载的前置钩子改用 `sys.executable` 而不是硬编码 `python3`，避免每个任务多出两行
+`python3: command not found`。

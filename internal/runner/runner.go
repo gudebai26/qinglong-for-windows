@@ -96,10 +96,10 @@ func New(cfg *config.Config, logger *slog.Logger) *Runner {
 		goBin:   lookPath("go"),
 		running: map[int64]*Execution{},
 	}
-	r.python = lookPath("python3")
-	if r.python == "" {
-		r.python = lookPath("python")
-	}
+	// PATH first, then the Windows registry / default install directories: the
+	// official installer does not add itself to PATH by default, and the App
+	// Execution Alias in WindowsApps only opens the Store.
+	r.python = platform.FindPython()
 	r.preloadDir = filepath.Join(cfg.RootPath, "shell", "preload")
 	if err := preload.Materialize(r.preloadDir); err != nil {
 		logger.Warn("[task] materialize preload failed", "error", err)

@@ -101,6 +101,7 @@ var english = map[string]string{
 	"当前版本不支持在线升级":                                        "Online upgrade is not supported in this build",
 	"当前系统不支持修改 Linux 镜像源":                                "Changing the Linux mirror is not supported on this platform",
 	"当前版本不支持在线修改 Linux 镜像源":                              "Changing the Linux mirror online is not supported in this build",
+	"未找到 %s 解释器：请安装后加入 PATH，再重启面板":                       "Interpreter %s not found: install it, add it to PATH and restart the panel",
 	"未检测到 pnpm，请先安装 pnpm":                                "pnpm not found, please install pnpm first",
 }
 

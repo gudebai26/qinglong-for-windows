@@ -168,6 +168,13 @@ func (r *Runner) buildEnv(plan *Plan, overrides map[string]string) []string {
 		}
 	case isPythonFile(plan.Script):
 		env.Set("PREV_PYTHONPATH", env.Get("PYTHONPATH"))
+		// The interpreter may have come from the registry rather than PATH
+		// (the official Windows installer does not add itself by default), so
+		// put its directory on PATH; otherwise a script that spawns `python`
+		// fails inside an otherwise working task.
+		if r.python != "" {
+			env.PrependPathList("PATH", filepath.Dir(r.python))
+		}
 		// dir_scripts carries notify.py / sendNotify.js, and dir_deps holds the
 		// packages the dependence page installs with pip. Node only adds the
 		// preload and config directories, which works because the wrapper cd's

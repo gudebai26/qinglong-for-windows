@@ -125,8 +125,14 @@ def run():
             
         commands.append(f"echo -e '{split_str}'")
         
-        # 修改 Python 命令，使用单行并正确处理引号
-        python_cmd = f"python3 -c 'import os,json; f=open(\"{temp_file}\",\"w\"); json.dump(dict(os.environ),f); f.close()'"
+        # 用当前解释器而不是 PATH 里的 python3：Windows 上 Python 常常只从注册表
+        # 解析到（安装包默认不写 PATH），写死 python3 会让每个任务都多出两行
+        # "python3: command not found"。反斜杠转成正斜杠，bash 才不会吞掉。
+        python_exe = (sys.executable or "python3").replace("\\", "/")
+        python_cmd = (
+            f"{shlex.quote(python_exe)} -c 'import os,json; f=open(\"{temp_file}\",\"w\"); "
+            "json.dump(dict(os.environ),f); f.close()'"
+        )
         commands.append(python_cmd)
         
         command = " && ".join(cmd for cmd in commands if cmd)

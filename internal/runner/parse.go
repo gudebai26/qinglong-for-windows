@@ -3,6 +3,8 @@ package runner
 import (
 	"errors"
 	"strings"
+
+	"qinglong-go/internal/i18n"
 )
 
 // Mode is the execution flavour selected by the task command, mirroring the
@@ -243,8 +245,47 @@ func (r *Runner) ParseCommand(command string) (*Plan, error) {
 		plan.Args = taskArgs[1:]
 	}
 
+	// interpreter() returns "" both for an unknown extension (run the file
+	// itself) and for a runtime the panel could not find. Without this branch
+	// the second case executes the script directly and the log reads
+	// `exec: "x.py": executable file not found in %PATH%`, which points at the
+	// script instead of the missing interpreter.
+	if program := r.missingRuntime(plan.FileParam); program != "" {
+		plan.Failure = "\n" + i18n.Tf("未找到 %s 解释器：请安装后加入 PATH，再重启面板", program) + "\n"
+		plan.FailureCode = 127
+		return plan, nil
+	}
+
 	plan.WorkDir, plan.Script = r.resolveWorkDir(plan.FileParam, plan.Script, plan.Env["work_dir"])
 	return plan, nil
+}
+
+// missingRuntime names the interpreter a task script needs but the panel could
+// not resolve, so the failure can say which program to install.
+func (r *Runner) missingRuntime(name string) string {
+	switch {
+	case strings.HasSuffix(name, ".js"), strings.HasSuffix(name, ".mjs"):
+		if r.node == "" {
+			return "node"
+		}
+	case strings.HasSuffix(name, ".ts"):
+		if r.tsNode == "" {
+			return "ts-node"
+		}
+	case strings.HasSuffix(name, ".py"), strings.HasSuffix(name, ".pyc"):
+		if r.python == "" {
+			return "python3"
+		}
+	case strings.HasSuffix(name, ".sh"):
+		if r.bash == "" {
+			return "bash"
+		}
+	case strings.HasSuffix(name, ".go"):
+		if r.goBin == "" {
+			return "go"
+		}
+	}
+	return ""
 }
 
 func missingEnvMessage(mode Mode) string {
