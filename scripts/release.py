@@ -332,6 +332,11 @@ def ensure_release(owner: str, repo: str, token_value: str, tag: str, body: str)
     try:
         release = api("GET", f"{base}/tags/{urllib.parse.quote(tag)}", token_value)
         say(f"reusing release {tag} ({len(release.get('assets') or [])} asset(s))")
+        # Replacing a build under the same tag must also replace its notes;
+        # otherwise the page keeps describing the previous upload.
+        if (release.get("body") or "").strip() != body.strip():
+            release = api("PATCH", f"{base}/{release['id']}", token_value, {"body": body})
+            say("release notes updated")
         return release
     except SystemExit as error:
         if "-> 404" not in str(error):
