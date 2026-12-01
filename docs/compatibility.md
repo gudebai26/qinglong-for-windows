@@ -457,34 +457,16 @@ runner 侧另有两处有意差异（`config.sh` 的保留变量、赋值超集�
   `TestNotifyScriptEnvTargetsExistInPreload`（目标变量必须在 preload 的 `push_config` 中存在）、
   `TestApplyEnvSourcePrecedence`（优先级）。
 
-**（3.2）Python 脚本 `import notify` 的可用性**（有意超集）
+**（3.2）Python 脚本 `import notify` 的可用性**（与 Node 对齐）
 
-脚本侧的通知走 `import notify`（`data/scripts/notify.py`），而 `notify.py` 顶层就
-`import requests`。用 curl_cffi 跑爬虫的机器往往只装了 curl_cffi，没有 requests：
+脚本侧通知走 `import notify`（`data/scripts/notify.py`），`notify.py` 顶层
+`import requests`。依赖缺失时原版的行为是「脚本自己的 `except ImportError` 退化成只
+打印」，日志里不会有任何提示——Go 版一度加过 `[!] 缺少 requests 模块…` 与
+`curl_cffi.requests` 兼容层，会让日志与原版不一致，已按原版移除（preload revision 10）。
 
-```python
-try:
-    import notify
-except ImportError:
-    return self._create_mock_notify()   # 之后只 print「--- [通知] ---」，看起来像没发
-```
-
-Node 与 Go 在这件事上原本一致（都靠 cwd=dir_scripts 找到文件），但 Node 的
-`otask.sh` 只在 `PYTHONPATH` 里放 `dir_preload:dir_config`，一旦任务设了 `work_dir`
-或脚本放在子目录，`import notify` 就失败。Go 侧的处理：
-
-- `PYTHONPATH` 追加 `dir_scripts` 与 `dir_dep`（pip 装到 `data/deps` 的包因此可导入）；
-- `sitecustomize.py` 在解释器启动时检查 `requests`：缺失且装了 `curl_cffi` 时，把
-  `curl_cffi.requests`（API 兼容）注册成 `requests`；两者都缺、且环境里存在已配置的
-  通知渠道变量（`PUSH_PLUS_TOKEN` / `BARK_PUSH` / `WEBHOOK_URL` …）时才打印
-  `[!] 缺少 requests 模块，脚本通知无法发送：pip install requests`，避免给不使用
-  通知的面板制造噪音；
-- `find_spec("notify")` 为空时打印
-  `[!] 未找到 notify 模块：data/scripts/notify.py 不存在…`，不再让脚本静默降级。
-- 提示只写在**任务日志**里（且只在出问题时），启动日志保持与原版一致。
-
-覆盖：`TestBuildEnvPutsScriptAndDepPathsOnPythonPath`（现场验证过：只放一个假 `curl_cffi` 到
-`data/deps`，任务日志出现 `PUSHPLUS 服务启动`，而不是 `--- [通知] ---`）。
+保留的一处差异：`PYTHONPATH` 追加 `dir_scripts` 与 `dir_dep`。Node 靠“先把工作目录切
+到 dir_scripts”来找到 `notify.py`，任务一旦设了 `work_dir` 或脚本放在子目录就会失败；
+这两个目录只影响“能否 import 到”，不改变通知语义。
 
 **（4）启动时重建环境变量三文件**（`initData.ts:226` 的对应实现）
 

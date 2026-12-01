@@ -10,56 +10,6 @@ import sys
 import env
 import signal
 from client import Client
-import importlib.util
-
-
-# Channels the panel injects (see internal/service/notify_env.go). One of these
-# being set means the operator expects notifications, so a missing HTTP client
-# is worth a warning.
-_NOTIFY_ENV_HINTS = (
-    "PUSH_PLUS_TOKEN", "PUSH_KEY", "BARK_PUSH", "WEBHOOK_URL", "TG_BOT_TOKEN",
-    "DD_BOT_TOKEN", "FSKEY", "QYWX_KEY", "QYWX_AM", "GOTIFY_URL", "PUSHME_KEY",
-    "WXPUSHER_APP_TOKEN", "SMTP_EMAIL", "SMTP_SERVER", "CHAT_URL", "NTFY_URL",
-)
-
-
-def _ql_bootstrap_requests():
-    """让 `import requests` 在只装了 curl_cffi 的解释器里也能成功。
-
-    data/scripts/notify.py（以及多数仓库脚本自带的 notify.py）在模块顶层
-    `import requests`。用 curl_cffi 跑爬虫的机器往往没有 requests，于是
-    `import notify` 直接抛 ImportError，脚本里的
-    `except ImportError: 用只打印的假通知器` 会把通知悄悄吞掉。
-    curl_cffi.requests 对通知用到的 post/get/Session 是兼容的，先顶上。
-    """
-    if importlib.util.find_spec("requests") is not None:
-        return
-    try:
-        from curl_cffi import requests as compat
-    except Exception:
-        # Only speak up when a channel is actually configured; a panel that
-        # never sends notifications would otherwise warn on every Python task.
-        if any(os.environ.get(key) for key in _NOTIFY_ENV_HINTS):
-            print("[!] 缺少 requests 模块，脚本通知无法发送：pip install requests")
-        return
-    sys.modules.setdefault("requests", compat)
-    exceptions = getattr(compat, "exceptions", None)
-    if exceptions is not None:
-        sys.modules.setdefault("requests.exceptions", exceptions)
-
-
-def _ql_check_notify_module():
-    """把“通知模块不存在”说出来，而不是让脚本静默降级成只打印。"""
-    try:
-        spec = importlib.util.find_spec("notify")
-    except Exception:
-        spec = None
-    if spec is None:
-        print("[!] 未找到 notify 模块：data/scripts/notify.py 不存在，脚本通知会退化为只打印")
-
-
-_ql_bootstrap_requests()
-_ql_check_notify_module()
 
 # cmd.exe hands Python the OEM code page (cp936 on a Chinese Windows). The
 # error reports below start with a Nerd Font glyph that cp936 cannot encode, and

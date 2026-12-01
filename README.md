@@ -125,7 +125,7 @@ start.bat                    启动脚本（等价于直接双击 exe）
 | **`command-stop` 无 pid 返回 400** | Node 返回 200 空转 |
 | **通知渠道无内置测试** | 配置时测试发送成功才落库，与 Node 一致；但失败的渠道不会重试 |
 | **面板「通知设置」对脚本生效** | Node 里两套配置互不相通，脚本只认 `config.sh`/环境变量；这里把保存的渠道按同名变量补进任务环境（`config.sh` 优先），迁移后不必重配一遍 |
-| **Python `import notify` 更宽容** | `notify.py` 依赖 `requests`；缺它时把 `curl_cffi.requests` 顶上，并把 `data/scripts`、`data/deps` 加进 `PYTHONPATH`，任务设了 `work_dir` 也不会找不到 |
+| **`import notify` 找得到文件** | `data/scripts`、`data/deps` 会加进 `PYTHONPATH`，任务设了 `work_dir` 或脚本在子目录时也能 `import notify`；通知本身的行为与原版一致（缺 `requests` 时同样静默跳过） |
 
 完整清单见 [`docs/compatibility.md`](docs/compatibility.md)。
 
