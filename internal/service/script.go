@@ -202,7 +202,7 @@ func (s *ScriptService) readDir(directory string) ([]any, error) {
 	if !isWithinPath(base, absolute) {
 		return nil, nil
 	}
-	relative := pathRelative(base, absolute)
+	relative := displayPath(pathRelative(base, absolute))
 
 	entries, err := os.ReadDir(absolute)
 	if err != nil {
@@ -249,7 +249,7 @@ func (s *ScriptService) readDir(directory string) ([]any, error) {
 // readDirs walks the tree recursively, skipping symlinks and blacklisted
 // names, and sorts directories first then by title.
 func (s *ScriptService) readDirs(dir, baseDir string) ([]any, error) {
-	relative := pathRelative(baseDir, dir)
+	relative := displayPath(pathRelative(baseDir, dir))
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -319,13 +319,25 @@ func (s *ScriptService) readDirs(dir, baseDir string) ([]any, error) {
 	return result, nil
 }
 
+// displayPath renders a script path the way the tree keys are written: with
+// forward slashes, like path.join on the Linux panel.
+//
+// The key is what the script page shows in its header and what ends up in
+// `task <path>` commands. On Windows a backslash there is fatal: the task
+// tokenizer follows bash, so `bing\a.py` collapses to `binga.py` and the task
+// dies with "can't open file". Forward slashes work on Windows for file
+// system calls too, so one form serves both roles.
+func displayPath(relative string) string {
+	return filepath.ToSlash(relative)
+}
+
 // joinDisplayPath mirrors path.join for the tree keys: the root listing has no
 // parent, so keys are bare names.
 func joinDisplayPath(relative, name string) string {
 	if relative == "" {
 		return name
 	}
-	return filepath.Join(relative, name)
+	return relative + "/" + name
 }
 
 // ducetPunctuation is the DUCET primary order of ASCII punctuation, which is

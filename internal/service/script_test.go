@@ -303,3 +303,66 @@ func TestScriptListSkipsBlacklistAndSymlinks(t *testing.T) {
 		t.Fatalf("expected only a.js, got %d entries", len(items))
 	}
 }
+
+// The tree key is what the script page shows in its header and what the
+// operator copies into `task <path>`. path.join on the Linux panel yields
+// forward slashes, so a Windows build must render them too: a backslash is
+// eaten by the task tokenizer (`bing\a.py` -> `binga.py`) and the task dies
+// with "can't open file".
+func TestScriptListUsesForwardSlashKeys(t *testing.T) {
+	scripts, cfg := newScriptFixture(t)
+	nested := filepath.Join(cfg.ScriptPath, "bing")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nested, "rewards.py"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := scripts.List("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("expected one directory, got %d entries", len(items))
+	}
+	dir, ok := items[0].(ScriptTreeNode)
+	if !ok {
+		t.Fatalf("unexpected node type %T", items[0])
+	}
+	if dir.Key != "bing" {
+		t.Errorf("directory key = %q, want %q", dir.Key, "bing")
+	}
+	if dir.Parent != "" {
+		t.Errorf("directory parent = %q, want empty", dir.Parent)
+	}
+	if len(dir.Children) != 1 {
+		t.Fatalf("expected one child, got %d", len(dir.Children))
+	}
+	file, ok := dir.Children[0].(ScriptEntry)
+	if !ok {
+		t.Fatalf("unexpected child type %T", dir.Children[0])
+	}
+	if file.Key != "bing/rewards.py" {
+		t.Errorf("file key = %q, want %q", file.Key, "bing/rewards.py")
+	}
+	if file.Parent != "bing" {
+		t.Errorf("file parent = %q, want %q", file.Parent, "bing")
+	}
+
+	// The flat listing (the "refresh this folder" call) must agree.
+	entries, err := scripts.List("bing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected one entry, got %d", len(entries))
+	}
+	flat, ok := entries[0].(ScriptEntry)
+	if !ok {
+		t.Fatalf("unexpected entry type %T", entries[0])
+	}
+	if flat.Key != "bing/rewards.py" || flat.Parent != "bing" {
+		t.Errorf("flat listing = %q (parent %q), want bing/rewards.py (parent bing)", flat.Key, flat.Parent)
+	}
+}

@@ -47,6 +47,10 @@ func TestSplitCommand(t *testing.T) {
 		{"task_before='it'\\''s' task a.js", []string{"task_before=it's", "task", "a.js"}},
 		{`work_dir="my dir" task a.js`, []string{"work_dir=my dir", "task", "a.js"}},
 		{"  task   a.js  ", []string{"task", "a.js"}},
+		// bash eats a backslash before any character; the Node panel fails the
+		// same way, so the Go runner must not succeed where the original fails.
+		{`task bing\rewards.py`, []string{"task", "bingrewards.py"}},
+		{`task my\ file.js`, []string{"task", "my file.js"}},
 	}
 	for _, item := range cases {
 		got, err := splitCommand(item.input)

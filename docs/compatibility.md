@@ -475,8 +475,10 @@ Node 与 Go 在这件事上原本一致（都靠 cwd=dir_scripts 找到文件）
 
 - `PYTHONPATH` 追加 `dir_scripts` 与 `dir_dep`（pip 装到 `data/deps` 的包因此可导入）；
 - `sitecustomize.py` 在解释器启动时检查 `requests`：缺失且装了 `curl_cffi` 时，把
-  `curl_cffi.requests`（API 兼容）注册成 `requests`；两者都缺才打印
-  `[!] 缺少 requests 模块，脚本通知无法发送：pip install requests`；
+  `curl_cffi.requests`（API 兼容）注册成 `requests`；两者都缺、且环境里存在已配置的
+  通知渠道变量（`PUSH_PLUS_TOKEN` / `BARK_PUSH` / `WEBHOOK_URL` …）时才打印
+  `[!] 缺少 requests 模块，脚本通知无法发送：pip install requests`，避免给不使用
+  通知的面板制造噪音；
 - `find_spec("notify")` 为空时打印
   `[!] 未找到 notify 模块：data/scripts/notify.py 不存在…`，不再让脚本静默降级。
 - 提示只写在**任务日志**里（且只在出问题时），启动日志保持与原版一致。

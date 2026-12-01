@@ -13,6 +13,16 @@ from client import Client
 import importlib.util
 
 
+# Channels the panel injects (see internal/service/notify_env.go). One of these
+# being set means the operator expects notifications, so a missing HTTP client
+# is worth a warning.
+_NOTIFY_ENV_HINTS = (
+    "PUSH_PLUS_TOKEN", "PUSH_KEY", "BARK_PUSH", "WEBHOOK_URL", "TG_BOT_TOKEN",
+    "DD_BOT_TOKEN", "FSKEY", "QYWX_KEY", "QYWX_AM", "GOTIFY_URL", "PUSHME_KEY",
+    "WXPUSHER_APP_TOKEN", "SMTP_EMAIL", "SMTP_SERVER", "CHAT_URL", "NTFY_URL",
+)
+
+
 def _ql_bootstrap_requests():
     """让 `import requests` 在只装了 curl_cffi 的解释器里也能成功。
 
@@ -27,7 +37,10 @@ def _ql_bootstrap_requests():
     try:
         from curl_cffi import requests as compat
     except Exception:
-        print("[!] 缺少 requests 模块，脚本通知无法发送：pip install requests")
+        # Only speak up when a channel is actually configured; a panel that
+        # never sends notifications would otherwise warn on every Python task.
+        if any(os.environ.get(key) for key in _NOTIFY_ENV_HINTS):
+            print("[!] 缺少 requests 模块，脚本通知无法发送：pip install requests")
         return
     sys.modules.setdefault("requests", compat)
     exceptions = getattr(compat, "exceptions", None)
